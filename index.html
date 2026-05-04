@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Charger Live | Live EV charger map for India</title>
+    <meta name="description" content="Find public EV chargers across India on a live map. Crowd-sourced WORKING / DOWN status from drivers." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg-deep: #031019;
+        --bg-mid: #061c24;
+        --surface: #0a2530;
+        --surface-elevated: #0d2e3d;
+        --line: #134a5c;
+        --line-glow: rgba(0, 200, 255, 0.35);
+        --text: #e8f4f8;
+        --muted: #8eb4c4;
+        --charge-green: #00df81;
+        --charge-green-dim: #00a862;
+        --electric: #00d4ff;
+        --electric-soft: #5ae8ff;
+        --kilowatt: #7cffeb;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background-color: var(--bg-deep);
+        color: var(--text);
+        min-height: 100vh;
+      }
+      /* Road-at-night grid + soft charge bloom */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        background:
+          radial-gradient(ellipse 900px 480px at 50% -15%, rgba(0, 212, 255, 0.12) 0%, transparent 55%),
+          radial-gradient(ellipse 700px 400px at 95% 60%, rgba(0, 223, 129, 0.08) 0%, transparent 50%),
+          repeating-linear-gradient(90deg, transparent, transparent 79px, rgba(19, 74, 92, 0.25) 79px, rgba(19, 74, 92, 0.25) 80px),
+          repeating-linear-gradient(0deg, transparent, transparent 79px, rgba(19, 74, 92, 0.18) 79px, rgba(19, 74, 92, 0.18) 80px),
+          linear-gradient(180deg, var(--bg-deep) 0%, var(--bg-mid) 45%, var(--bg-deep) 100%);
+      }
+      main { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 24px 20px 72px; }
+      a { color: var(--electric-soft); text-decoration: none; transition: color 0.15s ease; }
+      a:hover { color: var(--kilowatt); }
+      .nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 0 20px;
+        border-bottom: 1px solid rgba(19, 74, 92, 0.6);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-family: Manrope, system-ui, sans-serif;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        font-size: 15px;
+        color: var(--text);
+      }
+      .brand svg { flex-shrink: 0; filter: drop-shadow(0 0 10px rgba(0, 212, 255, 0.45)); }
+      .brand span { background: linear-gradient(105deg, var(--charge-green) 0%, var(--electric-soft) 45%, var(--electric) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .links {
+        display: flex;
+      gap: 20px;
+        font-size: 13px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .links a { color: var(--muted); }
+      .links a:hover { color: var(--charge-green); }
+      .hero {
+        display: grid;
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 28px;
+        align-items: center;
+        margin-top: 28px;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid rgba(0, 212, 255, 0.4);
+        background: rgba(0, 212, 255, 0.08);
+        color: var(--electric-soft);
+        border-radius: 999px;
+        padding: 8px 14px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        font-family: Manrope, sans-serif;
+      }
+      .pill .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--charge-green);
+        box-shadow: 0 0 10px var(--charge-green);
+        animation: pulse-dot 2s ease-in-out infinite;
+      }
+      @keyframes pulse-dot {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.7; transform: scale(0.92); }
+      }
+      h1 {
+        font-family: Manrope, system-ui, sans-serif;
+        font-size: clamp(34px, 4.8vw, 56px);
+        font-weight: 800;
+        line-height: 1.08;
+        margin: 18px 0 14px;
+        letter-spacing: -0.02em;
+      }
+      h1 .highlight {
+        background: linear-gradient(120deg, var(--charge-green), var(--electric));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .sub { color: var(--muted); font-size: 18px; line-height: 1.65; max-width: 52ch; }
+      .kw-badge {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 4px;
+        margin-top: 14px;
+        padding: 6px 12px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .kw-badge strong { color: var(--electric-soft); font-family: Manrope, sans-serif; }
+      .cta { display: flex; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 48px;
+        padding: 0 20px;
+        border-radius: 12px;
+        font-weight: 700;
+        font-family: Manrope, sans-serif;
+        font-size: 15px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--text);
+      }
+      .btn.primary {
+        background: linear-gradient(135deg, var(--charge-green) 0%, #00c46a 40%, var(--electric) 120%);
+        color: #031019;
+        border: none;
+        box-shadow: 0 4px 24px rgba(0, 223, 129, 0.25), 0 0 0 1px rgba(0, 212, 255, 0.2);
+      }
+      .btn.primary:hover { filter: brightness(1.05); color: #031019; }
+      .mock-wrap { position: relative; }
+      .mock-wrap::before {
+        content: "";
+        position: absolute;
+        inset: -3px;
+        border-radius: 18px;
+        background: linear-gradient(135deg, rgba(0, 223, 129, 0.35), rgba(0, 212, 255, 0.2), transparent 60%);
+        opacity: 0.7;
+        z-index: -1;
+      }
+      .mock {
+        background: linear-gradient(165deg, var(--surface-elevated) 0%, var(--surface) 100%);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 12px;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 20px 50px rgba(0, 0, 0, 0.35);
+      }
+      .mock .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
+        padding: 0 4px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        font-family: Manrope, sans-serif;
+      }
+      .mock .bar svg { color: var(--charge-green); }
+      .mock img {
+        width: 100%;
+        max-height: 520px;
+        object-fit: contain;
+        object-position: top center;
+        border-radius: 10px;
+        display: block;
+        border: 1px solid rgba(19, 74, 92, 0.8);
+        background: #05141d;
+      }
+      .section { margin-top: 56px; }
+      .section-head { margin-bottom: 8px; }
+      .section-head .eyebrow {
+        font-family: Manrope, sans-serif;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--electric);
+        margin-bottom: 6px;
+      }
+      .section h2 {
+        font-family: Manrope, sans-serif;
+        font-size: 28px;
+        font-weight: 800;
+        margin: 0 0 10px;
+        letter-spacing: -0.02em;
+      }
+      .section p.intro { color: var(--muted); max-width: 62ch; margin: 0 0 6px; }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 16px;
+        margin-top: 22px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 20px;
+        position: relative;
+        overflow: hidden;
+      }
+      .card::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(90deg, var(--charge-green), var(--electric));
+        opacity: 0.85;
+      }
+      .card .icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: rgba(0, 212, 255, 0.1);
+        border: 1px solid rgba(0, 212, 255, 0.25);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 12px;
+        font-size: 20px;
+      }
+      .card h3 {
+        margin: 0 0 8px;
+        font-size: 17px;
+        font-family: Manrope, sans-serif;
+        font-weight: 700;
+        color: var(--text);
+      }
+      .card p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+      .gallery {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+        margin-top: 20px;
+      }
+      .gallery .frame {
+        border-radius: 14px;
+        padding: 2px;
+        background: linear-gradient(160deg, rgba(0, 223, 129, 0.35), rgba(0, 212, 255, 0.2), var(--line));
+      }
+      .gallery .frame-inner {
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--bg-mid);
+        border: 1px solid var(--line);
+        padding: 8px;
+      }
+      .gallery img {
+        width: 100%;
+        aspect-ratio: 9 / 16;
+        max-height: 560px;
+        object-fit: contain;
+        object-position: center top;
+        display: block;
+        border-radius: 8px;
+        background: #05141d;
+      }
+      footer {
+        margin-top: 64px;
+        padding-top: 24px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .legal { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
+      code { font-size: 0.9em; background: var(--surface); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--electric-soft); }
+      @media (max-width: 900px) {
+        .hero { grid-template-columns: 1fr; }
+        .mock img { max-height: 420px; }
+        .gallery img { max-height: 460px; }
+        .nav { flex-direction: column; align-items: flex-start; gap: 14px; }
+        .links { flex-wrap: wrap; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav class="nav">
+        <div class="brand">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M18 2L8 18h6l-2 12 12-16h-6l2-12z" fill="url(#g)" />
+            <defs>
+              <linearGradient id="g" x1="8" y1="2" x2="24" y2="30" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#00df81" />
+                <stop offset="1" stop-color="#00d4ff" />
+              </linearGradient>
+            </defs>
+          </svg>
+          <div><span>CHARGER</span> LIVE</div>
+        </div>
+        <div class="links">
+          <a href="#product">For drivers</a>
+          <a href="#screens">In the app</a>
+          <a href="#beta">Beta</a>
+        </div>
+      </nav>
+
+      <section class="hero">
+        <div>
+          <span class="pill"><span class="dot" aria-hidden="true"></span> Public charging · India</span>
+          <h1>Plug in with confidence on every <span class="highlight">EV drive</span>.</h1>
+          <p class="sub">
+            A live map of public chargers—from CCS and Type 2 to what’s actually available near you—plus crowd-sourced WORKING / DOWN signals so you don’t roll up to a dead post.
+          </p>
+          <div class="kw-badge" title="Community-reported reliability">
+            <strong>kW</strong><span> + connector context · one tap to report status</span>
+          </div>
+          <div class="cta">
+            <a class="btn primary" href="mailto:deepsharma989@gmail.com?subject=Charger%20Live%20Early%20Access">Join the waitlist</a>
+            <a class="btn" href="./legal/privacy.html">Privacy</a>
+          </div>
+        </div>
+        <div class="mock-wrap">
+          <div class="mock">
+            <div class="bar">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 3L4 14h7l-1 7 9-11h-7l1-7z"/></svg>
+              Live charge map (preview)
+            </div>
+            <img src="./images/map-screen.png" alt="Charger Live map screen with station markers in Maharashtra" />
+          </div>
+        </div>
+      </section>
+
+      <section id="product" class="section">
+        <div class="section-head">
+          <div class="eyebrow">On the road</div>
+          <h2>Built for real EV trips—not another generic dashboard.</h2>
+        </div>
+        <p class="intro">Scan the area you care about, filter by place and plug type, and lean on drivers who were there five minutes ago.</p>
+        <div class="cards">
+          <article class="card">
+            <div class="icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13 2L3 14h8l-2 10 12-14h-8l2-10z" fill="url(#ib1)"/><defs><linearGradient id="ib1" x1="3" y1="2" x2="21" y2="22"><stop stop-color="#00df81"/><stop offset="1" stop-color="#00d4ff"/></linearGradient></defs></svg>
+            </div>
+            <h3>Scan this area</h3>
+            <p>Pan the map and pull fresh public chargers for that viewport—built for pit stops and “I need something now” moments.</p>
+          </article>
+          <article class="card">
+            <div class="icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" fill="#00d4ff"/></svg>
+            </div>
+            <h3>State, city &amp; search</h3>
+            <p>India-first chips and text filters so you can narrow down without endless scrolling.</p>
+          </article>
+          <article class="card">
+            <div class="icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11 3h2v3h-2V3zm-4 0h2v3H7V3zm1 6h8a2 2 0 012 2v1a5 5 0 01-10 0v-1a2 2 0 012-2zm4 9v3m-2 0h4" stroke="#00df81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+            </div>
+            <h3>Station intel</h3>
+            <p>Open a pin for power, operator, address, and the details that matter before you queue.</p>
+          </article>
+          <article class="card">
+            <div class="icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9" stroke="#5ae8ff" stroke-width="1.6" fill="none"/><path d="M8 12l2.5 2.5L16 9" stroke="#00df81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+            </div>
+            <h3>Crowd status</h3>
+            <p>One tap: WORKING or DOWN. Anonymous reports help the next driver avoid a wasted U-turn.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="screens" class="section">
+        <div class="section-head">
+          <div class="eyebrow">Screens</div>
+          <h2>What you’ll see in the cabin.</h2>
+        </div>
+        <p class="intro">Swap in PNGs from your build—map, connector sheet, report sheet, and confirmation.</p>
+        <div class="gallery">
+          <div class="frame"><div class="frame-inner"><img src="./images/map-screen.png" alt="Map screen with EV charger markers and state-city filters" /></div></div>
+          <div class="frame"><div class="frame-inner"><img src="./images/station-details.png" alt="Station details card with connector, power, and navigation button" /></div></div>
+          <div class="frame"><div class="frame-inner"><img src="./images/report-status.png" alt="Live check-in screen for reporting working or down charger status" /></div></div>
+          <div class="frame"><div class="frame-inner"><img src="./images/profile-screen.png" alt="Profile screen showing contributor points, medals, and activity" /></div></div>
+        </div>
+      </section>
+
+      <section id="beta" class="section">
+        <div class="section-head">
+          <div class="eyebrow">Beta</div>
+          <h2>Shipped for early drivers; more lanes opening soon.</h2>
+        </div>
+        <p class="intro">
+          Today: live discovery, community status, and rich station cards. Next: saved favorites and smoother last-mile routing to the plug.
+        </p>
+      </section>
+
+      <footer>
+        <div>Charger Live © 2026 · <span style="color:var(--muted);font-size:12px;">com.chargerlive.app · EV charging map for India</span></div>
+        <div class="legal">
+          <a href="./legal/privacy.html">Privacy Policy</a>
+          <a href="./legal/terms.html">Terms of Service</a>
+          <a href="./account/delete-account.html">Delete Account</a>
+          <a href="./help/support.html">Support</a>
+        </div>
+      </footer>
+    </main>
+  </body>
+</html>
